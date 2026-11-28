@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211b37">
+  <meta name="description" content="まどドラの★5キオクから、欲しいバフ・デバフと属性で検索。少人数で必要な効果がそろう編成を探せます。">
+  <title>まどドラ キオク検索</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="identity"><span class="crest" aria-hidden="true">✦</span><span>まどドラ<span class="identity-slash"> / </span>キオク検索</span></div>
+      <div class="edition"><span id="unit-count"></span><span class="edition-divider"></span><span>非公式ファンツール</span></div>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="intro" aria-labelledby="title">
+      <div class="intro-content"><h1 id="title">欲しい効果から、<br class="mobile-break">キオクを探す。</h1>
+      <p>バフ・デバフを選んで、必要な効果がそろう編成を検索。必殺技や戦闘スキルも効果別に確認できます。</p></div>
+      <div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b>✦</b><span>✦</span><span>✧</span><span>·</span></div>
+    </section>
+    <nav class="view-switch" aria-label="検索の種類">
+      <button type="button" id="team-tab" class="view-button" aria-pressed="true" data-mode="team">編成検索</button>
+      <button type="button" id="catalog-tab" class="view-button" aria-pressed="false" data-mode="catalog">キオク一覧</button>
+    </nav>
+    <div class="workspace">
+      <aside class="parameters" aria-label="検索条件">
+        <div class="filter-heading"><h2>検索条件</h2><button type="button" class="text-button" id="reset">リセット</button></div>
+        <div class="filter-block" id="catalog-query" hidden>
+          <label for="query">名前・キオク名</label><input type="search" id="query" placeholder="本名・通称・キオク名" autocomplete="off">
+        </div>
+        <section class="filter-block" id="effect-picker" aria-labelledby="effect-heading">
+          <h3 id="effect-heading">欲しい効果</h3>
+          <label for="effect-category">種類</label><select id="effect-category"></select>
+          <div id="effect-shortcuts" class="shortcuts" aria-label="よく使う効果"></div>
+          <fieldset id="effect-options" class="effect-options" hidden>
+            <legend>効果項目（複数選択可）</legend>
+            <div id="effect-list" class="effect-list"></div>
+          </fieldset>
+          <div id="selected-section" class="selected-section" hidden>
+            <h4 id="selected-heading">選択中の効果</h4>
+            <p id="scope-help" class="scope-help" hidden>「味方（範囲問わず）」には単体・複数・全体が含まれます。</p>
+            <div id="selected-effects" class="selected-effects" aria-labelledby="selected-heading"></div>
+          </div>
+        </section>
+        <fieldset class="filter-block">
+          <legend id="attr-heading">推奨属性</legend><div class="elements" id="elements"></div>
+          <label id="prefer-row" class="check-row" hidden><input type="checkbox" id="prefer">選んだ属性を優先し、他属性も候補に含める</label>
+        </fieldset>
+        <div class="filter-block twin">
+          <div><label for="kind">効果の出どころ</label><select id="kind">
+            <option value="">すべて</option><option value="special">必殺技</option><option value="skill">戦闘スキル</option><option value="ability">アビリティ</option><option value="asc">限界突破</option><option value="normal">通常攻撃</option>
+          </select></div>
+          <div><label for="max-level">検索に含む凸数</label><select id="max-level"><option value="5">すべて（0〜5凸）</option><option value="0">無凸のみ</option><option value="1">1凸まで</option><option value="2">2凸まで</option><option value="3">3凸まで</option><option value="4">4凸まで</option></select></div>
+        </div>
+      </aside>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-heading"><h2 id="results-title">編成候補</h2><span id="summary" role="status"></span></div>
+        <div class="result-hint" id="result-hint">必要な効果がすべてそろう候補を、少ない人数から表示します。発動条件は各キオクの詳細で確認できます。</div>
+        <p class="mp-hint" id="mp-hint" hidden></p>
+        <div class="filtered-name-hint" id="filtered-name-hint" hidden>
+          <p id="filtered-name-message" role="status"></p>
+          <button type="button" class="button-secondary" id="name-only">名前だけで検索</button>
+        </div>
+        <div id="results" class="results-list" aria-busy="false"></div>
+      </section>
+    </div>
+    <footer class="footer"><span id="snapshot"></span><a href="https://game8.jp/madoka-exedra/678262" target="_blank" rel="noopener noreferrer">データ出典 Game8</a></footer>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
+</body>
+</html>
