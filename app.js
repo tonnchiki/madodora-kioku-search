@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const {kinds,normalize,prepare,nameMatches,effectMatches,findTeams,matchingMp,mpTotal,comparisonMaxMp} = KiokuEngine;
+  const {kinds,normalize,prepare,nameMatches,effectMatches,findTeams,matchingMp,mpTotal,comparisonMaxMp,conditionText} = KiokuEngine;
   const units = prepare(KIOKU_DATA.units);
   const unitById = new Map(units.map(u => [u.id,u]));
   const attributes = [['火','fire'],['水','water'],['木','wood'],['光','light'],['闇','dark'],['無','neutral']];
@@ -190,7 +190,7 @@
     const nameHits = new Set(query ? units.filter(u=>nameMatches(u,nameQuery)).map(u=>u.id) : []);
     const matching=units.filter(u => {
       if (opts.elements.length && !opts.elements.includes(u.element)) return false;
-      if (query && !nameHits.has(u.id) && !u.records.some(r => normalize([r.label,r.text,r.condition].join(' ')).includes(query) && effectMatches(r,{},opts))) return false;
+      if (query && !nameHits.has(u.id) && !u.records.some(r => normalize([r.label,r.target,r.condition].join(' ')).includes(query) && effectMatches(r,{},opts))) return false;
       if (!state.requests.length && opts.kind && !u.records.some(r=>effectMatches(r,{},opts))) return false;
       return state.requests.every(req=>u.records.some(r=>effectMatches(r,req,opts)));
     });
@@ -219,27 +219,29 @@
     }).join('') + (matching.length>state.catalogLimit ? `<button type="button" class="button-secondary more" id="more">さらに表示（残り${matching.length-state.catalogLimit}件）</button>` : '') : '<div class="empty-state"><h3>一致するキオクがありません</h3><p>属性や効果の対象、凸数の条件を調整してください。</p></div>';
   }
 
-  function detailFacts(facts) {
-    if (!facts.length) return '<p class="no-facts">効果なし</p>';
-    let priorCondition = '';
+  function detailFacts(facts, review = 0) {
+    const reviewNote = review ? `<p class="review-note">要確認 ${digits(review)}項目 · 複合条件や固有効果の続きは参照元を確認</p>` : '';
+    if (!facts.length) return reviewNote || '<p class="no-facts">登録済みの効果なし</p>';
     return `<ul class="facts">${facts.map(f => {
-      const heading = f.condition && priorCondition!==f.condition && !f.text.includes(f.condition) ? `<small class="condition">${esc(f.condition)}</small>` : '';
-      priorCondition=f.condition;
-      return `<li>${heading}<span class="fact-text">${esc(f.text)}</span>${f.tags.length?`<div class="fact-tags">${f.tags.map(([group,label,scope])=>`<span class="tag${group==='固有効果'?' tag-special':''}">${esc(scope)} <small>${esc(label)}</small></span>`).join('')}</div>`:''}</li>`;
-    }).join('')}</ul>`;
+      const condition = conditionText(f);
+      const labels = [...new Set([f.item,...f.tags.map(([,label])=>label)])];
+      const values = f.params.map(([key,amount,unit,operator])=>`<div><dt>${esc(key)}</dt><dd>${esc(operator)}${digits(amount)}${esc(unit)}</dd></div>`).join('');
+      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${condition?`<small class="condition">${esc(condition)}</small>`:''}</li>`;
+    }).join('')}</ul>${reviewNote}`;
   }
 
   function showDetail(id, trigger) {
     const u=unitById.get(id);
     if (!u) return;
     lastDetailTrigger=trigger;
-    const section=(key,skill)=>`<section class="detail-section" id="view-${key}"><h3>${kinds[key]}</h3>${skill.name && skill.name!==u.name && skill.name!==kinds[key]?`<p class="skill-name">${esc(skill.name)}</p>`:''}${detailFacts(skill.effects)}</section>`;
+    const section=(key,skill)=>`<section class="detail-section" id="view-${key}"><h3>${kinds[key]}</h3>${skill.name && skill.name!==u.name && skill.name!==kinds[key]?`<p class="skill-name">${esc(skill.name)}</p>`:''}${detailFacts(skill.effects,skill.review)}</section>`;
     $('detail-content').innerHTML = `<header class="detail-heading">${badge(u.element)}<div><p>★${u.rarity} <span class="dot-text">·</span> ${esc(u.role)}</p><h2 id="detail-title">${esc(u.girl)}</h2><p class="detail-kioku">${esc(u.name)}</p></div><button class="icon-button close" type="button" id="close-detail" aria-label="詳細を閉じる" autofocus>×</button></header>
       <div class="detail-body">${['special','skill','ability'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}
         <section class="detail-section"><h3>限界突破</h3><p class="skill-name">各段階でHP・攻撃力・防御力 +2%。追加効果は以下のとおり。</p>
-        ${Object.entries(u.ascensions).map(([level,facts])=>`<div class="ascension"><h4><span class="unlock">${level}凸以上</span></h4>${detailFacts(facts)}</div>`).join('')}</section>
+        ${Object.entries(u.ascensions).map(([level,facts])=>`<div class="ascension"><h4><span class="unlock">${level}凸以上</span></h4>${detailFacts(facts,u.ascensionReview[level])}</div>`).join('')}</section>
         <details class="extra-details"><summary>通常攻撃・サポートアビリティ</summary>${['normal','support'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}</details>
-        <a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">Game8でこのキオクを確認</a>
+        <p class="skill-name">公開資料から構造化した確認用データ。実機未照合。</p>
+        <a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">参照したキオク情報（Game8）</a>
       </div>`;
     $('detail').showModal();
     $('detail').scrollTop=0;

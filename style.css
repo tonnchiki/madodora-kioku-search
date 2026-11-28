@@ -153,8 +153,12 @@ dialog::backdrop { background: #211b37a6; }
 .facts { list-style: none; display: grid; gap: 6px; margin: 7px 0 0; padding: 0; }
 .facts li { border-inline-start: 2px solid #e1d5ed; padding-left: 9px; overflow-wrap: anywhere; }
 .facts li .condition { display: block; color: var(--accent); font-size: .84rem; font-weight: 650; }
-.fact-text { font-size: .94rem; }
-.fact-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fact-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: .94rem; }
+.fact-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0; font-size: .9rem; }
+.fact-values div { display: flex; align-items: baseline; gap: 5px; }
+.fact-values dt { color: var(--muted); }
+.fact-values dd { margin: 0; font-weight: 650; }
+.review-note { color: #705923; background: #faf3da; font-size: .85rem; margin-top: 8px; padding: 5px 8px; border-radius: 5px; }
 .ascension { padding: 4px 0 9px; }
 .ascension h4 { font-size: .9rem; }
 .no-facts { color: var(--muted); font-size: .89rem; }

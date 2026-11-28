@@ -3,23 +3,33 @@
 
   const kinds = {special:'必殺技', skill:'戦闘スキル', ability:'アビリティ', asc:'限界突破', normal:'通常攻撃', support:'サポートアビリティ'};
   const normalize = (value) => value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s+/g, '');
-  const linkedAscension = {
-    special: /必殺技(?:を発動|発動|で付与)/,
-    skill: /戦闘スキル(?:を発動|発動|で付与)/,
-    normal: /通常攻撃(?:を発動|発動|で獲得)/,
-  };
   const comparisonMaxMp = 100;
   const variantNames = ['ハロウィン','クリスマス','水着','晴着','アノマリア','叛逆','廻天','ドッペル','パティシエール'];
   const nameModifiers = variantNames.map(normalize);
   const nameConnector = new RegExp(`(${nameModifiers.join('|')})の`, 'g');
   const nameKey = (value) => normalize(value).replace(/晴れ着/g,'晴着').replace(/[()[\]【】《》「」・☆★!]/g,'').replace(nameConnector,'$1');
 
+  function conditionText(effect) {
+    const labels = effect.qualifiers.map(([kind, subject, operator, amount, unit]) => {
+      if (kind === '閾値') return `${subject} ${operator === '＝' ? '＝ ' : ''}${amount}${unit}${operator === '＝' ? '' : operator}`;
+      if (kind === '条件関係') return '発動条件：いずれか';
+      if (kind === '発動') return `${subject}発動`;
+      if (kind === '効果中') return `${subject}中`;
+      if (!subject) return kind;
+      if (kind === '必要量') return `必要${subject} ${amount}${unit}`;
+      return `${kind}：${subject}`;
+    });
+    if (effect.review) labels.push('条件・詳細の一部は要確認');
+    return labels.join(' / ');
+  }
+
   function prepare(units) {
     return units.map(unit => {
       const records = [];
       function expand(kind, level, rows) {
         for (const row of rows) {
-          for (const [group, label, scope] of row.tags) records.push({...row, kind, level, group, label, scope});
+          const condition = conditionText(row);
+          for (const [group, label, scope] of row.tags) records.push({...row, condition, kind, level, group, label, scope});
         }
       }
       for (const [kind, skill] of Object.entries(unit.skills)) expand(kind, 0, skill.effects);
@@ -56,7 +66,7 @@
   function effectMatches(record, request, options) {
     if (record.level > options.maxLevel || !scopeMatches(record.scope, request.scope)) return false;
     if (request.label && record.label !== request.label) return false;
-    if (options.kind) return record.kind === options.kind || record.kind === 'asc' && Boolean(linkedAscension[options.kind]?.test(record.text+' '+record.condition));
+    if (options.kind) return record.kind === options.kind || record.kind === 'asc' && Boolean(record.triggers?.includes(options.kind));
     return record.kind !== 'support';
   }
 
@@ -172,5 +182,5 @@
     return {teams, missing};
   }
 
-  globalThis.KiokuEngine = {kinds, normalize, prepare, nameMatches, effectMatches, scopeMatches, findTeams, matchingMp, mpTotal, comparisonMaxMp};
+  globalThis.KiokuEngine = {kinds, normalize, prepare, nameMatches, effectMatches, scopeMatches, findTeams, matchingMp, mpTotal, comparisonMaxMp, conditionText};
 })();
