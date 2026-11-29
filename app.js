@@ -10,20 +10,21 @@
   const scopeFilters = ['', '味方全体', '味方単体', '味方複数', '味方', '自身', '敵全体', '敵単体', '敵単体＋隣接', '敵隣接', '敵複数', '攻撃対象', '敵', '付与対象', 'パーティ', '発動者'];
   const scopeLabel = scope => ({'':'指定なし','味方':'味方（範囲問わず）','敵':'敵（範囲問わず）'}[scope] || scope);
   const shortcuts = ['MP回復','SP回復','スピードアップ','行動順アップ'];
-  const categoryOrder = ['バフ','デバフ','ブレイク','ヒール','ディフェンス','アタック','固有効果','戦闘・リソース'];
+  const categoryOrder = ['バフ','デバフ','状態異常','ブレイク','ヒール','ディフェンス','アタック','固有効果','戦闘・リソース'];
   const healEffects = new Set(['HP回復','継続回復','HP回復量アップ','状態異常解除','デバフ解除','復活']);
   const attackEffects = new Set(['属性ダメージ','追加ダメージ','追撃','反撃']);
   const defenseEffects = new Set(['最大HPアップ','防御力アップ']);
+  const gaugeEffects = new Set(['ブレイクゲージ削減量アップ','被ブレイクゲージ削減量アップ']);
   const uniqueFirst = ['カットアウト','チェイン','アクアチェイン','フレイムチェイン','ライトチェイン','ドライブ','属性フィールド'];
   const effectLabel = label => ({'スピードアップ':'スピードアップ（速度）','チェイン':'チェイン（すべて）'}[label] || label);
 
   function categoryFor({group,label}) {
-    if (group === '固有効果') return group;
-    if (label.includes('ブレイク')) return 'ブレイク';
     if (healEffects.has(label)) return 'ヒール';
+    if (group === '固有効果' || group === '状態異常') return group;
+    if (label.includes('ブレイク')) return 'ブレイク';
     if (defenseEffects.has(label) || group === '防御・回復') return 'ディフェンス';
     if (attackEffects.has(label) || group === '攻撃') return 'アタック';
-    if (group === '状態異常' || label.startsWith('デバフ') || label === 'バフ解除') return 'デバフ';
+    if (label.startsWith('デバフ') || label === 'バフ解除') return 'デバフ';
     return group;
   }
 
@@ -162,6 +163,22 @@
     return `<span class="mp-metric">${amount} × ${recipients} <strong>${total}</strong></span>`;
   }
 
+  const parameterValue = ([,amount,unit,operator]) => `${operator}${digits(amount)}${unit}`;
+
+  function gaugeSummary(effect) {
+    if (!gaugeEffects.has(effect.item)) return '';
+    const increases = new Map(effect.params.map(param => [param[0],param]));
+    const fixed = increases.get('増加量');
+    if (fixed) return parameterValue(fixed) + (fixed[2] === '%' ? '' : '（固定値）');
+    const perMagic = increases.get('魔力1あたり');
+    const cap = increases.get('増加量の上限');
+    if (perMagic && cap) return `魔力1につき ${parameterValue(perMagic)}（最大 ${parameterValue(cap)}）`;
+    if (cap) return `最大 ${parameterValue(cap)}（段階ごとの値は未確認）`;
+    const hpValues = effect.params.filter(([key]) => key.startsWith('HP'));
+    if (hpValues.length) return `${parameterValue(hpValues[0])}～${parameterValue(hpValues.at(-1))}（残りHPに応じて増加）`;
+    return '増加量未確認';
+  }
+
   function renderTeams({teams,missing}) {
     $('summary').textContent = `${digits(teams.length)}件${teams.length===16?'を表示':''}`;
     if (!teams.length) {
@@ -177,7 +194,8 @@
           const r = state.requests[j];
           const opts = {...options(),maxLevel:member.level};
           const hit = r.label==='MP回復' ? matchingMp(unit,[r],opts)[0] : unit.records.filter(e=>effectMatches(e,r,opts)).sort((a,b)=>a.level-b.level || Boolean(a.condition)-Boolean(b.condition))[0];
-          return hit ? `<div class="member-effect"><span>${esc(r.label)}</span><span class="result-scope">${esc(hit.scope)}</span>${hit.level ? `<span class="unlock">${hit.level}凸以上</span>` : ''}<span class="result-source">${kinds[hit.kind]}</span>${hit.condition ? `<small class="result-condition">${esc(hit.condition)}</small>` : ''}${r.label==='MP回復'?mpReadout(hit):''}</div>` : '';
+          const gauge = hit && gaugeSummary(hit);
+          return hit ? `<div class="member-effect"><span>${esc(r.label)}</span><span class="result-scope">${esc(hit.scope)}</span>${hit.level ? `<span class="unlock">${hit.level}凸以上</span>` : ''}<span class="result-source">${kinds[hit.kind]}</span>${hit.condition ? `<small class="result-condition">${esc(hit.condition)}</small>` : ''}${r.label==='MP回復'?mpReadout(hit):''}${gauge?`<small class="gauge-summary">${esc(gauge)}</small>`:''}</div>` : '';
         }).join('')}</div></div>`;
       }).join('')}</article>`).join('');
   }
@@ -215,7 +233,11 @@
       const displayed=[...labels.values()].slice(0, state.requests.length ? 12 : 5);
       const recovery=recoveries.get(u.id);
       const mpLine=recovery?`<div class="catalog-mp">${mpReadout(recovery)}<span class="result-source">${kinds[recovery.kind]} · ${esc(recovery.scope)}</span>${recovery.level?`<span class="unlock">${recovery.level}凸以上</span>`:''}${recovery.condition?`<small class="result-condition">${esc(recovery.condition)}</small>`:''}</div>`:'';
-      return `<article class="catalog-card"><button type="button" class="unit-button" data-unit="${u.id}">${badge(u.element)}<span><strong>${esc(u.girl)}</strong><small>${esc(u.name)} <span class="dot-text">·</span> ${esc(u.role)}</small></span><span class="member-action">詳細</span></button>${mpLine}<div class="catalog-matches">${displayed.map(m=>`<span class="tag${m.group==='固有効果'?' tag-special':''}" ${m.condition?`title="${esc(m.condition)}"`:''}>${esc(m.label)} <small>${esc(m.scope)}</small>${m.level?` <b>${m.level}凸以上</b>`:''}</span>`).join('')}</div></article>`;
+      const tags = displayed.map(m => {
+        const gauge = state.requests.some(req => req.label === m.label) && gaugeSummary(m);
+        return `<span class="tag${m.group==='固有効果'?' tag-special':''}" ${m.condition?`title="${esc(m.condition)}"`:''}>${esc(m.label)} <small>${esc(m.scope)}</small>${m.level?` <b>${m.level}凸以上</b>`:''}${gauge?` <small>${esc(gauge)}</small>`:''}</span>`;
+      }).join('');
+      return `<article class="catalog-card"><button type="button" class="unit-button" data-unit="${u.id}">${badge(u.element)}<span><strong>${esc(u.girl)}</strong><small>${esc(u.name)} <span class="dot-text">·</span> ${esc(u.role)}</small></span><span class="member-action">詳細</span></button>${mpLine}<div class="catalog-matches">${tags}</div></article>`;
     }).join('') + (matching.length>state.catalogLimit ? `<button type="button" class="button-secondary more" id="more">さらに表示（残り${matching.length-state.catalogLimit}件）</button>` : '') : '<div class="empty-state"><h3>一致するキオクがありません</h3><p>属性や効果の対象、凸数の条件を調整してください。</p></div>';
   }
 
@@ -225,8 +247,14 @@
     return `<ul class="facts">${facts.map(f => {
       const condition = conditionText(f);
       const labels = [...new Set([f.item,...f.tags.map(([,label])=>label)])];
-      const values = f.params.map(([key,amount,unit,operator])=>`<div><dt>${esc(key)}</dt><dd>${esc(operator)}${digits(amount)}${esc(unit)}</dd></div>`).join('');
-      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${condition?`<small class="condition">${esc(condition)}</small>`:''}</li>`;
+      const values = f.params.map(param => {
+        const key = gaugeEffects.has(f.item) && param[0] === '増加量' && !param[2] ? '増加量（固定値）' : param[0];
+        return `<div><dt>${esc(key)}</dt><dd>${esc(parameterValue(param))}</dd></div>`;
+      }).join('');
+      const gauge = gaugeSummary(f);
+      const uncertainty = gauge.includes('未確認') ? `<small class="condition">${gauge === '増加量未確認' ? gauge : '段階ごとの値は未確認'}</small>` : '';
+      const reference = f.reference ? `<a class="fact-reference" href="${esc(f.reference)}" target="_blank" rel="noopener noreferrer">数値の参照元（Puella Magi Wiki）</a>` : '';
+      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
     }).join('')}</ul>${reviewNote}`;
   }
 

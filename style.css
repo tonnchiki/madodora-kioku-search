@@ -158,6 +158,8 @@ dialog::backdrop { background: #211b37a6; }
 .fact-values div { display: flex; align-items: baseline; gap: 5px; }
 .fact-values dt { color: var(--muted); }
 .fact-values dd { margin: 0; font-weight: 650; }
+.fact-reference { display: block; width: fit-content; margin-top: 3px; font-size: .8rem; }
+.gauge-summary { color: var(--muted); }
 .review-note { color: #705923; background: #faf3da; font-size: .85rem; margin-top: 8px; padding: 5px 8px; border-radius: 5px; }
 .ascension { padding: 4px 0 9px; }
 .ascension h4 { font-size: .9rem; }
