@@ -43,6 +43,8 @@
   const esc = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const digits = (value) => Number(value).toLocaleString('ja-JP');
   const badge = (element) => `<span class="element-token ${attributesByName.get(element)}" title="${element}属性">${element}</span>`;
+  const isUpcoming = unit => unit.announcement && Date.parse(unit.announcement.availableAt) > Date.now();
+  const upcomingBadge = unit => isUpcoming(unit) ? '<span class="upcoming-tag">登場予定</span>' : '';
   const state = {mode:'team',requests:[],elements:new Set(),catalogLimit:20};
   const categoryInput = $('effect-category');
   let worker;
@@ -51,7 +53,8 @@
   let lastDetailTrigger;
 
   $('unit-count').textContent = `★5 ${digits(units.length)}キオク`;
-  $('snapshot').textContent = `${KIOKU_DATA.snapshot.replaceAll('-','/')}時点の実装済みキオク`;
+  const upcomingCount = units.filter(isUpcoming).length;
+  $('snapshot').textContent = `データ更新 ${KIOKU_DATA.snapshot.replaceAll('-','/')}${upcomingCount ? ` · 登場予定${upcomingCount}種を含む` : ''}`;
   $('elements').innerHTML = attributes.map(([name, color]) => `<button type="button" class="element-button ${color}" aria-label="${name}属性" aria-pressed="false" data-element="${name}">${name}</button>`).join('');
   categoryInput.innerHTML = '<option value="">種類を選ぶ</option>' + categoryOrder.map(category => `<option>${category}</option>`).join('');
   $('effect-shortcuts').innerHTML = shortcuts.map(label => `<button type="button" data-effect="${esc(label)}" class="suggestion-chip" aria-pressed="false">${esc(label)}</button>`).join('');
@@ -191,7 +194,7 @@
     $('results').innerHTML = teams.map((team,i) => `<article class="team-card"><header><h3>${team.members.length}人編成</h3>${i===0?'<span class="best-chip">最少人数</span>':''}${team.mp && team.members.length>1?`<span class="team-mp">回復合計の目安 +${digits(team.mp)} MP</span>`:''}${$('prefer').checked && state.elements.size ? `<span class="team-note">推奨属性 ${team.preferred}人</span>` : ''}</header>
       ${team.members.map(member => {
         const unit = unitById.get(member.id);
-        return `<div class="team-member"><button type="button" class="unit-button" data-unit="${unit.id}">${badge(unit.element)}<span><strong>${esc(unit.girl)}</strong><small>${esc(unit.name)}</small></span><span class="member-action">詳細</span></button>
+        return `<div class="team-member"><button type="button" class="unit-button" data-unit="${unit.id}">${badge(unit.element)}<span><strong>${esc(unit.girl)}</strong> ${upcomingBadge(unit)}<small>${esc(unit.name)}</small></span><span class="member-action">詳細</span></button>
         <div class="member-effects">${member.effects.map(j => {
           const r = state.requests[j];
           const opts = {...options(),maxLevel:member.level};
@@ -239,7 +242,7 @@
         const gauge = state.requests.some(req => req.label === m.label) && gaugeSummary(m);
         return `<span class="tag${m.group==='固有効果'?' tag-special':''}" ${m.condition?`title="${esc(m.condition)}"`:''}>${esc(m.label)} <small>${esc(m.scope)}</small>${m.level?` <b>${m.level}凸以上</b>`:''}${gauge?` <small>${esc(gauge)}</small>`:''}</span>`;
       }).join('');
-      return `<article class="catalog-card"><button type="button" class="unit-button" data-unit="${u.id}">${badge(u.element)}<span><strong>${esc(u.girl)}</strong><small>${esc(u.name)} <span class="dot-text">·</span> ${esc(u.role)}</small></span><span class="member-action">詳細</span></button>${mpLine}<div class="catalog-matches">${tags}</div></article>`;
+      return `<article class="catalog-card"><button type="button" class="unit-button" data-unit="${u.id}">${badge(u.element)}<span><strong>${esc(u.girl)}</strong> ${upcomingBadge(u)}<small>${esc(u.name)} <span class="dot-text">·</span> ${esc(u.role)}</small></span><span class="member-action">詳細</span></button>${mpLine}<div class="catalog-matches">${tags}</div></article>`;
     }).join('') + (matching.length>state.catalogLimit ? `<button type="button" class="button-secondary more" id="more">さらに表示（残り${matching.length-state.catalogLimit}件）</button>` : '') : '<div class="empty-state"><h3>一致するキオクがありません</h3><p>属性や効果の対象、凸数の条件を調整してください。</p></div>';
   }
 
@@ -256,12 +259,19 @@
       const gauge = gaugeSummary(f);
       const uncertainty = gauge.includes('未確認') ? `<small class="condition">${gauge === '増加量未確認' ? gauge : '段階ごとの値は未確認'}</small>` : '';
       const reference = f.reference ? `<a class="fact-reference" href="${esc(f.reference)}" target="_blank" rel="noopener noreferrer">数値の参照元（Puella Magi Wiki）</a>` : '';
-      const legacy = f.wiki || f.reference ? '' : '<small class="legacy-label">補足資料</small>';
+      const legacy = f.wiki || f.reference || f.official ? '' : '<small class="legacy-label">補足資料</small>';
       return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}${legacy}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
     }).join('')}</ul>${reviewNote}`;
   }
 
-  function detailStats(stats) {
+  function detailStats(stats, announcement) {
+    if (announcement) {
+      const {hp,atk,defense,spd} = announcement.stats;
+      return `<section class="detail-section"><h3>ステータス（公式紹介値）</h3>
+        <table class="detail-stats"><thead><tr><th scope="col">項目</th><th scope="col">紹介時の値</th></tr></thead><tbody>
+        ${[['HP',hp],['攻撃力',atk],['防御力',defense],['スピード',spd]].map(([label,amount]) => `<tr><th scope="row">${label}</th><td>${digits(amount)}</td></tr>`).join('')}
+        </tbody></table><p class="skill-name">初期値は資料に未掲載。</p></section>`;
+    }
     if (!stats || !Object.keys(stats).length) return '';
     const value = key => stats[key] == null ? '未掲載' : digits(stats[key]);
     return `<section class="detail-section"><h3>ステータス</h3>
@@ -274,18 +284,24 @@
     const u=unitById.get(id);
     if (!u) return;
     lastDetailTrigger=trigger;
-    const section=(key,skill)=>`<section class="detail-section" id="view-${key}"><h3>${kinds[key]}</h3>${skill.name && skill.name!==u.name && skill.name!==kinds[key]?`<p class="skill-name">${esc(skill.name)}</p>`:''}${detailFacts(skill.effects,skill.review)}</section>`;
-    const sources = u.wiki
+    const section=(key,skill)=>`<section class="detail-section" id="view-${key}"><h3>${kinds[key] || '専用EX晶花アビリティ'}</h3>${skill.name && skill.name!==u.name && skill.name!==kinds[key]?`<p class="skill-name">${esc(skill.name)}</p>`:''}${detailFacts(skill.effects,skill.review)}</section>`;
+    const sources = u.announcement
+      ? `<a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">参照元（11/27 公式放送）</a>`
+      : u.wiki
       ? `<a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">主な参照元（Puella Magi Wiki）</a>`
       : '<p class="skill-name">Puella Magi Wikiの個別ページは未確認。</p>';
     const facts = [...Object.values(u.skills).flatMap(skill => skill.effects), ...Object.values(u.ascensions).flat()];
-    const hasLegacy = facts.some(f => !f.wiki && !f.reference);
-    $('detail-content').innerHTML = `<header class="detail-heading">${badge(u.element)}<div><p>★${u.rarity} <span class="dot-text">·</span> ${esc(u.role)}</p><h2 id="detail-title">${esc(u.girl)}</h2><p class="detail-kioku">${esc(u.name)}</p></div><button class="icon-button close" type="button" id="close-detail" aria-label="詳細を閉じる" autofocus>×</button></header>
-      <div class="detail-body">${detailStats(u.wiki?.stats)}${['special','skill','ability'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}
+    const hasLegacy = u.legacySource && facts.some(f => !f.wiki && !f.reference && !f.official);
+    const timing = u.announcement ? u.announcement.earlyExchange
+      ? '11/30 12:00からかえで・レナのうち1種を先行交換可。12/9 12:00からピックアップ。'
+      : '11/30 12:00から登場。' : '';
+    $('detail-content').innerHTML = `<header class="detail-heading">${badge(u.element)}<div><p>★${u.rarity} <span class="dot-text">·</span> ${esc(u.role)} ${upcomingBadge(u)}</p><h2 id="detail-title">${esc(u.girl)}</h2><p class="detail-kioku">${esc(u.name)}</p></div><button class="icon-button close" type="button" id="close-detail" aria-label="詳細を閉じる" autofocus>×</button></header>
+      <div class="detail-body">${timing?`<p class="skill-name">${esc(timing)}</p>`:''}${detailStats(u.wiki?.stats,u.announcement)}${['special','skill','ability'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}
         <section class="detail-section"><h3>限界突破</h3><p class="skill-name">各段階でHP・攻撃力・防御力 +2%。追加効果は以下のとおり。</p>
         ${Object.entries(u.ascensions).map(([level,facts])=>`<div class="ascension"><h4><span class="unlock">${level}凸以上</span></h4>${detailFacts(facts,u.ascensionReview[level])}</div>`).join('')}</section>
         <details class="extra-details"><summary>通常攻撃・サポートアビリティ</summary>${['normal','support'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}</details>
-        <p class="skill-name">公開資料から構造化。実機未照合。</p>
+        ${u.skills.ex?`<details class="extra-details"><summary>専用EX晶花アビリティ</summary>${section('ex',u.skills.ex)}</details>`:''}
+        <p class="skill-name">${u.announcement?'公式紹介時の最大強化時の効果。':'公開資料から構造化。'}実機未照合。</p>
         <div class="detail-sources">${sources}${hasLegacy ? `<a class="detail-source" href="${esc(u.legacySource)}" target="_blank" rel="noopener noreferrer">補足資料（Game8）</a>` : ''}</div>
       </div>`;
     $('detail').showModal();
