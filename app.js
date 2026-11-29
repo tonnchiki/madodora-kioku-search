@@ -174,6 +174,8 @@
     const cap = increases.get('増加量の上限');
     if (perMagic && cap) return `魔力1につき ${parameterValue(perMagic)}（最大 ${parameterValue(cap)}）`;
     if (cap) return `最大 ${parameterValue(cap)}（段階ごとの値は未確認）`;
+    const levelValues = effect.params.filter(([key]) => key.startsWith('Lv.'));
+    if (levelValues.length) return levelValues.map(param => `${param[0]} ${parameterValue(param)}`).join(' / ');
     const hpValues = effect.params.filter(([key]) => key.startsWith('HP'));
     if (hpValues.length) return `${parameterValue(hpValues[0])}～${parameterValue(hpValues.at(-1))}（残りHPに応じて増加）`;
     return '増加量未確認';
@@ -254,8 +256,18 @@
       const gauge = gaugeSummary(f);
       const uncertainty = gauge.includes('未確認') ? `<small class="condition">${gauge === '増加量未確認' ? gauge : '段階ごとの値は未確認'}</small>` : '';
       const reference = f.reference ? `<a class="fact-reference" href="${esc(f.reference)}" target="_blank" rel="noopener noreferrer">数値の参照元（Puella Magi Wiki）</a>` : '';
-      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
+      const legacy = f.wiki || f.reference ? '' : '<small class="legacy-label">補足資料</small>';
+      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}${legacy}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
     }).join('')}</ul>${reviewNote}`;
+  }
+
+  function detailStats(stats) {
+    if (!stats || !Object.keys(stats).length) return '';
+    const value = key => stats[key] == null ? '未掲載' : digits(stats[key]);
+    return `<section class="detail-section"><h3>ステータス</h3>
+      <table class="detail-stats"><thead><tr><th scope="col">項目</th><th scope="col">初期値</th><th scope="col">最大値</th></tr></thead><tbody>
+      ${[['HP','hp'],['攻撃力','atk'],['防御力','def']].map(([label,key]) => `<tr><th scope="row">${label}</th><td>${value(key+'1')}</td><td>${value(key+'_max')}</td></tr>`).join('')}
+      </tbody></table><dl class="fact-values"><div><dt>スピード</dt><dd>${value('spd')}</dd></div></dl></section>`;
   }
 
   function showDetail(id, trigger) {
@@ -263,13 +275,18 @@
     if (!u) return;
     lastDetailTrigger=trigger;
     const section=(key,skill)=>`<section class="detail-section" id="view-${key}"><h3>${kinds[key]}</h3>${skill.name && skill.name!==u.name && skill.name!==kinds[key]?`<p class="skill-name">${esc(skill.name)}</p>`:''}${detailFacts(skill.effects,skill.review)}</section>`;
+    const sources = u.wiki
+      ? `<a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">主な参照元（Puella Magi Wiki）</a>`
+      : '<p class="skill-name">Puella Magi Wikiの個別ページは未確認。</p>';
+    const facts = [...Object.values(u.skills).flatMap(skill => skill.effects), ...Object.values(u.ascensions).flat()];
+    const hasLegacy = facts.some(f => !f.wiki && !f.reference);
     $('detail-content').innerHTML = `<header class="detail-heading">${badge(u.element)}<div><p>★${u.rarity} <span class="dot-text">·</span> ${esc(u.role)}</p><h2 id="detail-title">${esc(u.girl)}</h2><p class="detail-kioku">${esc(u.name)}</p></div><button class="icon-button close" type="button" id="close-detail" aria-label="詳細を閉じる" autofocus>×</button></header>
-      <div class="detail-body">${['special','skill','ability'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}
+      <div class="detail-body">${detailStats(u.wiki?.stats)}${['special','skill','ability'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}
         <section class="detail-section"><h3>限界突破</h3><p class="skill-name">各段階でHP・攻撃力・防御力 +2%。追加効果は以下のとおり。</p>
         ${Object.entries(u.ascensions).map(([level,facts])=>`<div class="ascension"><h4><span class="unlock">${level}凸以上</span></h4>${detailFacts(facts,u.ascensionReview[level])}</div>`).join('')}</section>
         <details class="extra-details"><summary>通常攻撃・サポートアビリティ</summary>${['normal','support'].filter(key=>u.skills[key]).map(key=>section(key,u.skills[key])).join('')}</details>
-        <p class="skill-name">公開資料から構造化した確認用データ。実機未照合。</p>
-        <a class="detail-source" href="${esc(u.source)}" target="_blank" rel="noopener noreferrer">参照したキオク情報（Game8）</a>
+        <p class="skill-name">公開資料から構造化。実機未照合。</p>
+        <div class="detail-sources">${sources}${hasLegacy ? `<a class="detail-source" href="${esc(u.legacySource)}" target="_blank" rel="noopener noreferrer">補足資料（Game8）</a>` : ''}</div>
       </div>`;
     $('detail').showModal();
     $('detail').scrollTop=0;

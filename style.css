@@ -160,6 +160,12 @@ dialog::backdrop { background: #211b37a6; }
 .fact-values dd { margin: 0; font-weight: 650; }
 .fact-reference { display: block; width: fit-content; margin-top: 3px; font-size: .8rem; }
 .gauge-summary { color: var(--muted); }
+.legacy-label { color: var(--muted); font-size: .75rem; }
+.detail-stats { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 7px; }
+.detail-stats th, .detail-stats td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+.detail-stats th:first-child { text-align: left; }
+.detail-stats thead th { color: var(--muted); }
+.detail-sources { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .review-note { color: #705923; background: #faf3da; font-size: .85rem; margin-top: 8px; padding: 5px 8px; border-radius: 5px; }
 .ascension { padding: 4px 0 9px; }
 .ascension h4 { font-size: .9rem; }
