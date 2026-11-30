@@ -10,7 +10,8 @@
   const scopeFilters = ['', '味方全体', '味方単体', '味方複数', '味方', '自身', '敵全体', '敵単体', '敵単体＋隣接', '敵隣接', '敵複数', '攻撃対象', '敵', '付与対象', 'パーティ', '発動者'];
   const scopeLabel = scope => ({'':'指定なし','味方':'味方（範囲問わず）','敵':'敵（範囲問わず）'}[scope] || scope);
   const shortcuts = ['MP回復','SP回復','スピードアップ','行動順アップ'];
-  const categoryOrder = ['バフ','デバフ','状態異常','ブレイク','ヒール','ディフェンス','アタック','固有効果','戦闘・リソース'];
+  const pendingCategory = '保留（未分類）';
+  const categoryOrder = ['バフ','デバフ','状態異常','ブレイク','ヒール','ディフェンス','アタック','固有効果','戦闘・リソース',pendingCategory];
   const healEffects = new Set(['HP回復','継続回復','HP回復量アップ','状態異常解除','デバフ解除','復活']);
   const attackEffects = new Set(['属性ダメージ','追加ダメージ','追撃','反撃']);
   const defenseEffects = new Set(['最大HPアップ','防御力アップ']);
@@ -19,6 +20,7 @@
   const effectLabel = label => ({'スピードアップ':'スピードアップ（速度）','チェイン':'チェイン（すべて）'}[label] || label);
 
   function categoryFor({group,label}) {
+    if (group === pendingCategory) return group;
     if (healEffects.has(label)) return 'ヒール';
     if (group === '固有効果' || group === '状態異常') return group;
     if (label.includes('ブレイク')) return 'ブレイク';
@@ -45,6 +47,7 @@
   const badge = (element) => `<span class="element-token ${attributesByName.get(element)}" title="${element}属性">${element}</span>`;
   const isUpcoming = unit => unit.announcement && Date.parse(unit.announcement.availableAt) > Date.now();
   const upcomingBadge = unit => isUpcoming(unit) ? '<span class="upcoming-tag">登場予定</span>' : '';
+  const pendingBadge = group => group === pendingCategory ? '<span class="pending-tag">保留</span>' : '';
   const state = {mode:'team',requests:[],elements:new Set(),catalogLimit:20};
   const categoryInput = $('effect-category');
   let worker;
@@ -61,10 +64,15 @@
 
   function renderEffectOptions() {
     const category = categoryInput.value;
-    $('effect-options').hidden = !category;
     const available = effects.filter(e => e.category === category || category === 'ヒール' && e.label === 'MP回復').map(e => e.label);
     const first = category === '固有効果' ? uniqueFirst : shortcuts;
     const labels = [...first.filter(label => available.includes(label)), ...available.filter(label => !first.includes(label))];
+    $('effect-options').hidden = !category || (category === pendingCategory && !labels.length);
+    const pendingHelp = $('pending-help');
+    if (pendingHelp) {
+      pendingHelp.hidden = category !== pendingCategory;
+      pendingHelp.textContent = labels.length ? '※詳しい方、教えてください。' : '現在、保留中の効果はありません。';
+    }
     $('effect-list').innerHTML = labels.map(label => `<label><input type="checkbox" value="${esc(label)}" ${state.requests.some(r=>r.label===label)?'checked':''}><span>${esc(effectLabel(label))}</span></label>`).join('');
   }
 
@@ -200,7 +208,7 @@
           const opts = {...options(),maxLevel:member.level};
           const hit = r.label==='MP回復' ? matchingMp(unit,[r],opts)[0] : unit.records.filter(e=>effectMatches(e,r,opts)).sort((a,b)=>a.level-b.level || Boolean(a.condition)-Boolean(b.condition))[0];
           const gauge = hit && gaugeSummary(hit);
-          return hit ? `<div class="member-effect"><span>${esc(r.label)}</span><span class="result-scope">${esc(hit.scope)}</span>${hit.level ? `<span class="unlock">${hit.level}凸以上</span>` : ''}<span class="result-source">${kinds[hit.kind]}</span>${hit.condition ? `<small class="result-condition">${esc(hit.condition)}</small>` : ''}${r.label==='MP回復'?mpReadout(hit):''}${gauge?`<small class="gauge-summary">${esc(gauge)}</small>`:''}</div>` : '';
+          return hit ? `<div class="member-effect"><span>${esc(r.label)}</span>${pendingBadge(hit.group)}<span class="result-scope">${esc(hit.scope)}</span>${hit.level ? `<span class="unlock">${hit.level}凸以上</span>` : ''}<span class="result-source">${kinds[hit.kind]}</span>${hit.condition ? `<small class="result-condition">${esc(hit.condition)}</small>` : ''}${r.label==='MP回復'?mpReadout(hit):''}${gauge?`<small class="gauge-summary">${esc(gauge)}</small>`:''}</div>` : '';
         }).join('')}</div></div>`;
       }).join('')}</article>`).join('');
   }
@@ -240,7 +248,7 @@
       const mpLine=recovery?`<div class="catalog-mp">${mpReadout(recovery)}<span class="result-source">${kinds[recovery.kind]} · ${esc(recovery.scope)}</span>${recovery.level?`<span class="unlock">${recovery.level}凸以上</span>`:''}${recovery.condition?`<small class="result-condition">${esc(recovery.condition)}</small>`:''}</div>`:'';
       const tags = displayed.map(m => {
         const gauge = state.requests.some(req => req.label === m.label) && gaugeSummary(m);
-        return `<span class="tag${m.group==='固有効果'?' tag-special':''}" ${m.condition?`title="${esc(m.condition)}"`:''}>${esc(m.label)} <small>${esc(m.scope)}</small>${m.level?` <b>${m.level}凸以上</b>`:''}${gauge?` <small>${esc(gauge)}</small>`:''}</span>`;
+        return `<span class="tag${m.group==='固有効果'?' tag-special':''}" ${m.condition?`title="${esc(m.condition)}"`:''}>${esc(m.label)} ${pendingBadge(m.group)}<small>${esc(m.scope)}</small>${m.level?` <b>${m.level}凸以上</b>`:''}${gauge?` <small>${esc(gauge)}</small>`:''}</span>`;
       }).join('');
       return `<article class="catalog-card"><button type="button" class="unit-button" data-unit="${u.id}">${badge(u.element)}<span><strong>${esc(u.girl)}</strong> ${upcomingBadge(u)}<small>${esc(u.name)} <span class="dot-text">·</span> ${esc(u.role)}</small></span><span class="member-action">詳細</span></button>${mpLine}<div class="catalog-matches">${tags}</div></article>`;
     }).join('') + (matching.length>state.catalogLimit ? `<button type="button" class="button-secondary more" id="more">さらに表示（残り${matching.length-state.catalogLimit}件）</button>` : '') : '<div class="empty-state"><h3>一致するキオクがありません</h3><p>属性や効果の対象、凸数の条件を調整してください。</p></div>';
@@ -260,7 +268,8 @@
       const uncertainty = gauge.includes('未確認') ? `<small class="condition">${gauge === '増加量未確認' ? gauge : '段階ごとの値は未確認'}</small>` : '';
       const reference = f.reference ? `<a class="fact-reference" href="${esc(f.reference)}" target="_blank" rel="noopener noreferrer">数値の参照元（Puella Magi Wiki）</a>` : '';
       const legacy = f.wiki || f.reference || f.official ? '' : '<small class="legacy-label">補足資料</small>';
-      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}${legacy}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
+      const pending = f.tags.some(([group]) => group === pendingCategory);
+      return `<li><div class="fact-heading"><strong>${esc(labels.join('・'))}</strong>${f.target?`<span class="tag">${esc(f.target)}</span>`:''}${pending?pendingBadge(pendingCategory):''}${legacy}</div>${values?`<dl class="fact-values">${values}</dl>`:''}${uncertainty}${condition?`<small class="condition">${esc(condition)}</small>`:''}${reference}</li>`;
     }).join('')}</ul>${reviewNote}`;
   }
 

@@ -167,6 +167,7 @@ dialog::backdrop { background: #211b37a6; }
 .detail-stats thead th { color: var(--muted); }
 .detail-sources { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .upcoming-tag { color: #604735; background: #f9eddb; border-radius: 4px; padding: 1px 4px; font-size: .72rem; font-weight: 650; white-space: nowrap; }
+.pending-tag { color: #654b14; background: #faf3da; border-radius: 4px; padding: 1px 4px; font-size: .72rem; font-weight: 650; }
 .review-note { color: #705923; background: #faf3da; font-size: .85rem; margin-top: 8px; padding: 5px 8px; border-radius: 5px; }
 .ascension { padding: 4px 0 9px; }
 .ascension h4 { font-size: .9rem; }
